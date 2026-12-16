@@ -1,6 +1,7 @@
 import { experiment } from "../test/fixtures";
 import { act, fireEvent, render, screen } from "../test/testUtils";
 import ExperimentPrompt from "./ExperimentPrompt";
+import { emitExperimentEvent } from "./utils/events";
 
 const PATH = "/en/account/team/3/datasets/create";
 
@@ -116,6 +117,54 @@ describe("ExperimentPrompt", () => {
 
             fireEvent.mouseOut(document, { clientY: 0, relatedTarget: null });
             expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+        });
+    });
+
+    describe("event", () => {
+        const onEvent = (target?: string) => ({
+            ...experiment,
+            trigger: {
+                on: "event" as const,
+                event: "section.enter",
+                target,
+                frequency: "once" as const,
+            },
+        });
+
+        it("opens only on its event and target", () => {
+            render(
+                <ExperimentPrompt
+                    experiments={[onEvent("coverage")]}
+                    pathname={PATH}
+                    onSubmit={vi.fn()}
+                />
+            );
+
+            act(() => {
+                emitExperimentEvent("section.leave", "coverage");
+                emitExperimentEvent("section.enter", "summary");
+            });
+            expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+            act(() => {
+                emitExperimentEvent("section.enter", "coverage");
+            });
+            expect(screen.getByRole("dialog")).toBeInTheDocument();
+        });
+
+        it("opens on any target when it names none", () => {
+            render(
+                <ExperimentPrompt
+                    experiments={[onEvent()]}
+                    pathname={PATH}
+                    onSubmit={vi.fn()}
+                />
+            );
+
+            act(() => {
+                emitExperimentEvent("section.enter", "summary");
+            });
+            expect(screen.getByRole("dialog")).toBeInTheDocument();
         });
     });
 

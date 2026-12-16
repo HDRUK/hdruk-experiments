@@ -127,13 +127,15 @@ export interface ExperimentDefinition {
     thankYou?: string;
 }
 
-export type TriggerOn = "load" | "delay" | "exitIntent";
+export type TriggerOn = "load" | "delay" | "exitIntent" | "event";
 
 export type TriggerFrequency = "once" | "untilAnswered" | "always";
 
 export interface Trigger {
     on: TriggerOn;
     delaySeconds?: number;
+    event?: string;
+    target?: string;
     frequency: TriggerFrequency;
 }
 

@@ -1,5 +1,6 @@
 import {
     SyntheticEvent,
+    useCallback,
     useEffect,
     useId,
     useMemo,
@@ -15,6 +16,7 @@ import {
 import ExperimentForm, { ExperimentFormProps } from "./ExperimentForm";
 import { DEFAULT_LOCALE_TEXT, ExperimentsLocaleText } from "./consts";
 import { Answers, Experiment, ExperimentResponseMeta } from "./types";
+import { EXPERIMENT_EVENT, ExperimentEventDetail } from "./utils/events";
 import { matchPath } from "./utils/matchPath";
 import { isDue, writeStatus } from "./utils/seenState";
 
@@ -77,30 +79,60 @@ const ExperimentPrompt = ({
         onOpenRef.current = onOpen;
     }, [onOpen]);
 
-    const candidate = useMemo(
+    const eligible = useMemo(
         () =>
-            experiments.find(
+            experiments.filter(
                 experiment =>
                     !closedIds.includes(experiment.id) &&
                     matchPath(experiment.paths, pathname) &&
                     isDue(experiment)
-            ) || null,
+            ),
         [experiments, pathname, closedIds]
     );
+
+    const candidate =
+        eligible.find(experiment => experiment.trigger.on !== "event") || null;
+
+    const open = useCallback(
+        (experiment: Experiment) => {
+            writeStatus(experiments, experiment, "seen");
+            setAnswered(false);
+            setCurrent(experiment);
+            if (onOpenRef.current) {
+                onOpenRef.current(experiment);
+            }
+        },
+        [experiments]
+    );
+
+    useEffect(() => {
+        if (disabled || current) {
+            return undefined;
+        }
+
+        const handleEvent = (event: Event) => {
+            const { detail } = event as CustomEvent<ExperimentEventDetail>;
+            const match = eligible.find(
+                ({ trigger }) =>
+                    trigger.on === "event" &&
+                    trigger.event === detail.event &&
+                    (!trigger.target || trigger.target === detail.target)
+            );
+            if (match) {
+                open(match);
+            }
+        };
+        window.addEventListener(EXPERIMENT_EVENT, handleEvent);
+
+        return () => window.removeEventListener(EXPERIMENT_EVENT, handleEvent);
+    }, [current, disabled, eligible, open]);
 
     useEffect(() => {
         if (disabled || current || !candidate) {
             return undefined;
         }
 
-        const show = () => {
-            writeStatus(experiments, candidate, "seen");
-            setAnswered(false);
-            setCurrent(candidate);
-            if (onOpenRef.current) {
-                onOpenRef.current(candidate);
-            }
-        };
+        const show = () => open(candidate);
 
         if (candidate.trigger.on === "exitIntent") {
             if (!window.matchMedia("(hover: hover)").matches) {
@@ -125,7 +157,7 @@ const ExperimentPrompt = ({
         const timer = window.setTimeout(show, delay);
 
         return () => window.clearTimeout(timer);
-    }, [candidate, current, disabled, experiments]);
+    }, [candidate, current, disabled, open]);
 
     useEffect(() => {
         if (current && !matchPath(current.paths, pathname)) {
