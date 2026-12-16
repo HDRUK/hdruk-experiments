@@ -29,11 +29,11 @@ does not depend on `@hdruk/ui`.
 
 There are three entry points, so the builder stays out of the site-wide bundle:
 
-| Entry                        | Contents                                                           | Where                   |
-| ---------------------------- | ------------------------------------------------------------------ | ----------------------- |
-| `@hdruk/experiments`         | Types, `ExperimentsLocaleText` and `validateDefinition`            | Server or client        |
-| `@hdruk/experiments/client`  | `ExperimentPrompt`                                                 | Client (`"use client"`) |
-| `@hdruk/experiments/builder` | `ExperimentBuilder`, `BuilderLocaleText` and the editor slot types | Client (`"use client"`) |
+| Entry                        | Contents                                                                       | Where                   |
+| ---------------------------- | ------------------------------------------------------------------------------ | ----------------------- |
+| `@hdruk/experiments`         | Types, `ExperimentsLocaleText`, `validateDefinition` and `emitExperimentEvent` | Server or client        |
+| `@hdruk/experiments/client`  | `ExperimentPrompt`                                                             | Client (`"use client"`) |
+| `@hdruk/experiments/builder` | `ExperimentBuilder`, `BuilderLocaleText` and the editor slot types             | Client (`"use client"`) |
 
 ## Show a prompt
 
@@ -53,6 +53,24 @@ import { ExperimentPrompt } from "@hdruk/experiments/client";
 matches one segment and `**` any number. Pass `allowContact` and
 `contactEmail` to show the last step's contact opt-in with an email you already
 hold.
+
+### Open on an app event
+
+A trigger of `{ on: "event", event, target? }` waits until the app reports that
+moment, for UI that has no route of its own, such as the sections of a
+multi-step form:
+
+```ts
+import { emitExperimentEvent } from "@hdruk/experiments";
+
+emitExperimentEvent("section.enter", "coverage");
+```
+
+The prompt opens when `event` matches and `target` matches or is left out, and
+the page still has to match `paths`. Event names are the app's to choose; the
+package only dispatches and listens for one `window` event,
+`EXPERIMENT_EVENT`. An event fired before the prompt has its experiments is
+missed, so use a `load` trigger for the first screen.
 
 ## Build an experiment
 
